@@ -1,0 +1,46 @@
+name: Update and publish site
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build with latest scores
+        run: python3 update.py
+      - name: Keep the database awake
+        continue-on-error: true
+        run: |
+          URL=$(sed -n 's/.*supabaseUrl: *"\([^"]*\)".*/\1/p' config.js)
+          KEY=$(sed -n 's/.*supabaseKey: *"\([^"]*\)".*/\1/p' config.js)
+          if [ -n "$URL" ]; then curl -fsS "$URL/rest/v1/profiles?select=id&limit=1" -H "apikey: $KEY"; fi
+      - name: Daily heartbeat so GitHub keeps the schedule on
+        run: |
+          date -u +%F > heartbeat.txt
+          git add heartbeat.txt
+          if ! git diff --cached --quiet; then
+            git config user.name "site-bot"
+            git config user.email "site-bot@users.noreply.github.com"
+            git commit -m "heartbeat"
+            git push
+          fi
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
