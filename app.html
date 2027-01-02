@@ -1457,7 +1457,7 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-a]
  else if(a=='sharechamp')card({kicker:'MY SUPER BOWL LXI CHAMPION',teams:[{c:v,s:'★'}],lines:[[`${T[v].city} ${T[v].name}`.toUpperCase()],[`MODEL TITLE ODDS: ${pct(ODDS[v].sb)}`,'#9db4de']],name:'DC champion.png',text:`My Super Bowl LXI champion: ${T[v].city} ${T[v].name}. DC Sports Playoff HQ`})
  else if(a=='dl'){try{await DL.save({filename:CARD.name,data:await(await fetch(CARD.url)).blob()});toast('Saved')}catch(e){try{const bin=atob(CARD.url.split(',')[1]),u=Uint8Array.from(bin,c=>c.charCodeAt(0));await DL.save({filename:CARD.name,data:new Blob([u],{type:'image/png'})});toast('Saved')}catch(_){toast('Not saved. Press and hold the image instead.')}}}
  else if(a=='copy'){try{await navigator.clipboard.writeText(CARD.text);toast('Copied. Paste it into Messages.')}catch(e){toast('Copy was blocked. Press and hold the image instead.')}}
- else if(a=='alerts'){const l=alerts();l.forEach(x=>S.seen[x.id]=1);save();$('#sb').innerHTML=`<button class="close" data-a="close">Close</button><h2 style="clear:both">Alerts</h2><p class="sm mu">Alerts appear only while the app is open. There are no push notifications.</p>${l.map(x=>`<div class="card">${x.t}</div>`).join('')||'<div class="card mu">Nothing new.</div>'}`;$('#sheet').classList.add('open');header()}});
+ else if(a=='alerts'){dcBell()}});
 
 let known=new Set();function tick(first){const l=alerts();const n=l.find(x=>!known.has(x.id)&&!S.seen[x.id]&&x.id[0]!='f');l.forEach(x=>known.add(x.id));if(n&&!first)toast(n.t);if(!first)header()}
 window.claude?.hot?.snapshot(()=>({tab}));
@@ -1542,9 +1542,9 @@ function gate(){let o=document.getElementById('gate');if(!ON)return;if(!o){o=doc
  else if(!SES)body=head('Playoff <em>HQ</em>','Make your picks. Climb the board. Beat DC Sports.')+
   `<div class="gtabs ${mode}"><i></i><button data-w="m-up" class="${mode=='up'?'on':''}">Create account</button><button data-w="m-in" class="${mode=='in'?'on':''}">Sign in</button></div>
   <form id="gform" novalidate><label>Email<input id="w_em" type="email" autocomplete="email" inputmode="email" value="${esc(EM)}"></label><label>Password<span class="gpw"><input id="w_pw" type="password" autocomplete="${mode=='up'?'new-password':'current-password'}" placeholder="${mode=='up'?'8 or more characters':''}"><button type="button" data-w="eye">Show</button></span></label>
-  ${mode=='up'?'<label class="gchk"><input id="w_news" type="checkbox">Send me DC Sports picks and news by email</label>':''}${msg}<button class="btn gmain" type="submit">${mode=='up'?'Create account':'Sign in'}</button></form>
+  ${mode=='up'&&C.mailNews?'<label class="gchk"><input id="w_news" type="checkbox">Send me DC Sports picks and news by email</label>':''}${msg}<button class="btn gmain" type="submit">${mode=='up'?'Create account':'Sign in'}</button></form>
   ${mode=='in'?'<button class="glink" data-w="forgot">Forgot password?</button>':''}<button class="glink" data-w="guest">Continue as guest</button>
-  <p class="gfine">${mode=='up'?'You will get one welcome email from DC Sports. By creating an account you agree to the <a href="terms.html">terms</a> and <a href="privacy.html">privacy policy</a> and confirm you are 13 or older.':'Never share your password.'}</p>`;
+  <p class="gfine">${mode=='up'?(C.mailNews?'You will get one welcome email from DC Sports. ':'')+'By creating an account you agree to the <a href="terms.html">terms</a> and <a href="privacy.html">privacy policy</a> and confirm you are 13 or older.':'Never share your password.'}</p>`;
  else if(!ME)body=head('Pick your name','This is what others see on the leaderboard.')+`<form id="gform" novalidate><label>Public name<input id="w_nm" maxlength="16" placeholder="2 to 16 letters or numbers"></label>${msg}<button class="btn gmain" type="submit">Save name</button></form><button class="glink" data-w="out">Sign out</button>`;
  else body=head(esc(ME.name),'Signed in. Your picks sync automatically.')+`${msg}<button class="btn gmain" data-w="done">Done</button><button class="btn g gmain" data-w="locker">My locker</button><button class="glink" data-w="out">Sign out</button><button class="glink red" data-w="del">Delete my data</button>`;
  o.innerHTML=`<div class="gbox">${body}</div>`}
@@ -1764,3 +1764,68 @@ V.me=function(){const A=window.dcAccount?window.dcAccount():null,s=bkStats(),
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-pf]');if(!b)return;const k=b.dataset.pf;if(k=='games')tab='day';else{BV=k;tab='picks'}render();scrollTo(0,0)});
 {const b=document.querySelector('#hd [data-v="me"]');if(b)b.setAttribute('aria-label','Profile')}
 render(1)}</script>
+<script>{const st=document.createElement('style');st.id='dcalerts';st.textContent=`
+.al-h{display:flex;justify-content:space-between;margin:18px 2px 8px;font:700 11px 'DCSans',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--mu)}
+.al-card{display:block;width:100%;text-align:left;color:var(--tx);background:#0b101b;border:1px solid #ffffff12;border-radius:18px;padding:12px 14px;margin:0 0 8px;animation:alin .4s both cubic-bezier(.2,.8,.2,1)}
+.al-card.new{border-color:#4d86ff88;box-shadow:inset 3px 0 0 #4d86ff}
+.al-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.al-top b{font:700 17px 'DCSerif',serif}
+.al-pill{white-space:nowrap;padding:4px 10px;border-radius:99px;background:#ffffff12;font-size:11px;font-weight:700}
+.al-pill.warn{background:#ffc83d22;color:#ffc83d}.al-pill.hot{background:#2f6be6;color:#fff}
+.al-team{display:grid;grid-template-columns:38px 1fr;gap:6px;margin-top:9px;font-size:12.5px;line-height:1.5}.al-team>b{color:var(--mu)}
+.al-p{display:inline-block;margin:0 4px 4px 0;padding:2px 8px;border-radius:8px;background:#ff5d5d1f;border:1px solid #ff5d5d44}
+.al-p.q{background:#ffc83d18;border-color:#ffc83d44}.al-p em{font-style:normal;color:var(--mu);font-size:10px;margin-left:4px}
+.al-sub{color:var(--mu);font-size:11.5px;margin:6px 0 0}
+.al-empty{text-align:center;color:var(--mu);padding:26px 10px}
+@keyframes alin{from{opacity:0;transform:translateY(10px)}}
+@media(prefers-reduced-motion:reduce){.al-card{animation:none}}`;document.head.appendChild(st)}
+const dcAPI='https://site.api.espn.com/apis/site/v2/sports/football/nfl/',dcCORE='https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/',dcAB={LAR:'LA',WSH:'WAS'};
+let DCINJ={},dcInjState='idle';try{DCINJ=JSON.parse(localStorage.getItem('dcinj'))||{}}catch(e){}
+const dcJSON=async u=>{const r=await fetch(u.replace(/^http:/,'https:'),{cache:'no-store'});if(!r.ok)throw 0;return r.json()};
+const dcSoon=()=>G.filter(g=>{const d=kick(g)-Date.now();return!g.final&&d<30*36e5&&d>-4*36e5});
+const dcDay=g=>(g.date||new Date(kick(g)).toLocaleDateString('en-CA',{timeZone:'America/New_York'})).replace(/-/g,'');
+const dcKey=(n,pos)=>['QB','RB','WR','TE','K'].includes(pos)||P.some(p=>p.n==n);
+async function dcGameNews(g,ev){
+ const out={t:Date.now(),official:false,teams:{[g.away]:[],[g.home]:[]}},comp=ev.competitions[0].competitors;
+ /* official inactives: ESPN's game roster, which does not exist until the list is posted */
+ const posted=await Promise.all(comp.map(async c=>{const code=dcAB[c.team.abbreviation]||c.team.abbreviation;try{
+  const r=await dcJSON(dcCORE+`events/${ev.id}/competitions/${ev.id}/competitors/${c.id}/roster`),dnp=(r.entries||[]).filter(x=>x.didNotPlay);
+  if(!dnp.length||dnp.length>12)return null;
+  const list=await Promise.all(dnp.map(async x=>{const a=await dcJSON(x.athlete.$ref);return{n:a.displayName,pos:a.position?.abbreviation||'',st:'Inactive'}}));
+  return[code,list]}catch(e){return null}}));
+ if(posted.length==2&&posted.every(Boolean)){out.official=true;posted.forEach(([c,l])=>out.teams[c]=l);return out}
+ const s=await dcJSON(dcAPI+'summary?event='+ev.id);
+ for(const t of s.injuries||[]){const code=dcAB[t.team.abbreviation]||t.team.abbreviation;if(!out.teams[code])continue;
+  out.teams[code]=(t.injuries||[]).filter(x=>/^(out|doubtful|questionable)$/i.test(x.status)).map(x=>({n:x.athlete.displayName,pos:x.athlete.position?.abbreviation||'',st:x.status}))}
+ return out}
+let dcBusy=false;
+async function dcNews(){const list=dcSoon().filter(g=>!DCINJ[g.id]||Date.now()-DCINJ[g.id].t>3e5);if(dcBusy||!list.length||document.hidden)return;dcBusy=true;let got=0,bad=0;
+ const days={};for(const g of list)(days[dcDay(g)]=days[dcDay(g)]||[]).push(g);
+ for(const d in days){try{const sb=await dcJSON(dcAPI+'scoreboard?dates='+d);
+  for(const g of days[d]){const ev=(sb.events||[]).find(e=>{const c=s=>{const m=e.competitions[0].competitors.find(x=>x.homeAway==s);return dcAB[m.team.abbreviation]||m.team.abbreviation};return c('away')==g.away&&c('home')==g.home});
+   if(ev)try{DCINJ[g.id]=await dcGameNews(g,ev);got++}catch(e){bad++}}}catch(e){bad++}}
+ dcBusy=false;dcInjState=got?'ok':bad?'down':'ok';try{localStorage.setItem('dcinj',JSON.stringify(DCINJ))}catch(e){}
+ header();if($('#sheet').classList.contains('open')&&$('#sb [data-bell]'))dcPaint()}
+{const base=alerts;alerts=function(){const a=base();for(const g of dcSoon()){const x=DCINJ[g.id];if(x&&x.official)a.push({id:'i'+g.id,t:`Inactives are in for ${g.away} at ${g.home}`})}return a}}
+let dcFresh=new Set();
+function dcTeam(code,list){const key=list.filter(p=>dcKey(p.n,p.pos)),rest=list.filter(p=>!dcKey(p.n,p.pos));
+ return`<div class="al-team"><b>${code}</b><div>${key.map(p=>`<span class="al-p ${/quest/i.test(p.st)?'q':''}">${esc(p.n)}<em>${esc(p.pos)}${p.st=='Inactive'?'':' · '+esc(p.st)}</em></span>`).join('')||'<span class="mu">No key skill players listed</span>'}${rest.length?`<p class="al-sub">Also: ${rest.map(p=>esc(p.n)+(p.st=='Inactive'?'':' ('+esc(p.st[0])+')')).join(', ')}</p>`:''}</div></div>`}
+function dcPaint(){const now=Date.now(),soon=dcSoon().sort((a,b)=>kick(a)-kick(b)),
+ need=G.filter(g=>g.wk==curWk()&&!locked(g)&&!S.picks[g.id]).sort((a,b)=>kick(a)-kick(b)),
+ fin=G.filter(g=>g.final&&now-kick(g)<4*864e5&&now>kick(g)).sort((a,b)=>kick(b)-kick(a)).slice(0,5),
+ when=g=>{const m=Math.round((kick(g)-now)/6e4);return m<0?['Underway','hot']:m<60?[m+' min','hot']:m<1440?[Math.floor(m/60)+'h '+m%60+'m','']:[Math.round(m/1440)+' days','']},
+ card=(g,i)=>{const x=DCINJ[g.id],[w,c]=when(g),fresh=dcFresh.has(g.id);
+  return`<button class="al-card ${fresh?'new':''}" style="animation-delay:${i*45}ms" data-a="game" data-id="${g.id}"><span class="al-top"><b>${g.away} at ${g.home}</b><span class="al-pill ${c}">${w}</span></span>
+  ${x&&(x.teams[g.away].length||x.teams[g.home].length)?`<p class="al-sub">${x.official?'Official inactives':'Injury report · inactives post about 90 min before kickoff'} · checked ${new Date(x.t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}</p>${dcTeam(g.away,x.teams[g.away])}${dcTeam(g.home,x.teams[g.home])}`:`<p class="al-sub">${x?'No injuries listed yet.':dcInjState=='down'?'Injury news is not available right now.':'Checking injury news…'}</p>`}</button>`};
+ const push=$('#pushc');
+ $('#sb').innerHTML=`<button class="close" data-a="close">Close</button><h2 data-bell style="clear:both">Alerts</h2>
+ ${need.length?`<button class="al-card" data-a="game" data-id="${need[0].id}"><span class="al-top"><b>${need.length} pick${need.length>1?'s':''} open</b><span class="al-pill warn">${when(need[0])[0]}</span></span><p class="al-sub">Next up: ${need[0].away} at ${need[0].home}. Tap to pick.</p></button>`:''}
+ ${soon.length?`<div class="al-h"><span>Coming up</span><span>Key inactives</span></div>${soon.map(card).join('')}`:''}
+ ${fin.length?`<div class="al-h"><span>Finals</span></div>${fin.map((g,i)=>`<button class="al-card" style="animation-delay:${i*45}ms" data-a="game" data-id="${g.id}"><span class="al-top"><b>${g.away} ${g.final[0]}, ${g.home} ${g.final[1]}</b><span class="al-pill">Final</span></span></button>`).join('')}`:''}
+ ${need.length||soon.length||fin.length?'':'<div class="al-empty">You are all caught up.</div>'}`;
+ if(push)$('#sb h2').after(push)}
+function dcBell(){const l=alerts();dcFresh=new Set(l.filter(x=>x.id[0]=='i'&&!S.seen[x.id]).map(x=>x.id.slice(1)));l.forEach(x=>S.seen[x.id]=1);save();dcPaint();$('#sheet').classList.add('open');$('#sheet').scrollTop=0;header();dcNews()}
+/* a tapped notification opens this screen */
+const dcOpen=()=>document.querySelector('#hd [data-a="alerts"]')?.click();
+if(new URLSearchParams(location.search).get('open')=='alerts'){history.replaceState(null,'',location.pathname);setTimeout(()=>{if(!$('#gate'))dcOpen()},900)}
+navigator.serviceWorker?.addEventListener('message',e=>{if(e.data=='alerts'&&!$('#gate'))dcOpen()});
+setTimeout(dcNews,1200);setInterval(dcNews,300000);document.addEventListener('visibilitychange',dcNews)</script>
