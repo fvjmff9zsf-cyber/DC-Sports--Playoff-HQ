@@ -30,6 +30,35 @@ def record(T, team, opp, pf, pa, wk):
     t['streak'] = K + str(int(s[1:]) + 1 if s.startswith(K) else 1)
     t['form'].append([wk, opp, pf, pa])
 
+def book(d, a, h, sa, sh, wk):
+    record(d['T'], a, h, sa, sh, wk); record(d['T'], h, a, sh, sa, wk)
+    d['res'].append([wk, a, sa, h, sh])
+
+ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates='
+ABBR = {'LAR': 'LA', 'WSH': 'WAS'}
+
+def apply_espn(d):
+    """Fast finals from ESPN's public, unofficial scoreboard. Any failure just leaves the nflverse feed to do it."""
+    now = dt.datetime.now(ET); finals = 0; days = {}
+    for g in d['games']:
+        if g.get('final') or not g.get('date'): continue
+        start = dt.datetime.strptime(g['date'] + ' ' + g.get('time', '1:00 PM'), '%Y-%m-%d %I:%M %p').replace(tzinfo=ET)
+        if now - dt.timedelta(days=8) < start < now: days.setdefault(g['date'].replace('-', ''), []).append(g)
+    for day, games in days.items():
+        try:
+            events = json.load(urllib.request.urlopen(ESPN + day, timeout=30)).get('events', [])
+            for ev in events:
+                if not (ev['status']['type']['completed'] and ev['status']['type']['state'] == 'post'): continue
+                side = {c['homeAway']: (ABBR.get(c['team']['abbreviation'], c['team']['abbreviation']), int(c['score'])) for c in ev['competitions'][0]['competitors']}
+                (a, sa), (h, sh) = side['away'], side['home']
+                for g in games:
+                    if (g['away'], g['home']) == (a, h) and not g.get('final'):
+                        g['final'] = [sa, sh]; finals += 1
+                        if g['wk'] <= 18: book(d, a, h, sa, sh, g['wk'])
+        except Exception as e:
+            print('ESPN check skipped:', type(e).__name__)
+    return finals
+
 def apply_feed(d, rows):
     T, G = d['T'], d['games']
     by = {(g['wk'], g['away'], g['home']): g for g in G}
@@ -52,7 +81,7 @@ def apply_feed(d, rows):
         g.setdefault('time', '1:00 PM'); g.setdefault('tv', 'TV TBD'); g.setdefault('date', '2027-01-09')
         if sa is not None and sh is not None:
             g['final'] = [int(sa), int(sh)]; g.pop('live', None); finals += 1
-            if wk <= 18: record(T, a, h, int(sa), int(sh), wk); record(T, h, a, int(sh), int(sa), wk)
+            if wk <= 18: book(d, a, h, int(sa), int(sh), wk)
             continue
         start = dt.datetime.strptime(g['date'] + ' ' + g['time'], '%Y-%m-%d %I:%M %p').replace(tzinfo=ET)
         if start <= dt.datetime.now(ET): continue   # never move a line after kickoff
@@ -91,6 +120,7 @@ def main():
         stamp = dt.datetime.now(ET).strftime('%b %-d, %-I:%M %p ET')
     except Exception as e:
         print('::warning::Score feed failed, site built without new scores:', e)
+    print('ESPN new finals:', apply_espn(d))
     try: dc = json.load(open('dc.json', encoding='utf-8'))
     except Exception as e: sys.exit('dc.json has a typo (check commas and brackets): %s' % e)
     posters = apply_dc(d, dc)
@@ -102,6 +132,6 @@ def main():
     shutil.rmtree('_site', ignore_errors=True); os.makedirs('_site')
     open('_site/index.html', 'w', encoding='utf-8').write(html)
     for f in os.listdir('.'):
-        if f in ('config.js', 'manifest.webmanifest', 'privacy.html', 'terms.html', 'CNAME') or f.endswith(('.png', '.jpg')): shutil.copy(f, '_site/' + f)
+        if f in ('config.js', 'manifest.webmanifest', 'privacy.html', 'terms.html', 'CNAME', 'sw.js', 'keys.html') or f.endswith(('.png', '.jpg')): shutil.copy(f, '_site/' + f)
 
 if __name__ == '__main__': main()
